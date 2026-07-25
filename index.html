@@ -1,0 +1,372 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>Конвертер валют</title>
+<script src="https://telegram.org/js/telegram-web-app.js"></script>
+<style>
+  :root {
+    --bg: var(--tg-theme-bg-color, #0e1117);
+    --secondary-bg: var(--tg-theme-secondary-bg-color, #171c26);
+    --text: var(--tg-theme-text-color, #ffffff);
+    --hint: var(--tg-theme-hint-color, #8a93a6);
+    --button: var(--tg-theme-button-color, #4c8dff);
+    --button-text: var(--tg-theme-button-text-color, #ffffff);
+    --accent-a: #4c8dff;
+    --accent-b: #7c5cff;
+  }
+
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+
+  body {
+    margin: 0;
+    background: var(--bg);
+    color: var(--text);
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+    padding: 16px;
+    padding-bottom: 40px;
+  }
+
+  .header {
+    text-align: center;
+    margin: 12px 0 24px;
+  }
+
+  .header h1 {
+    font-size: 22px;
+    font-weight: 700;
+    margin: 0 0 4px;
+  }
+
+  .header p {
+    color: var(--hint);
+    font-size: 14px;
+    margin: 0;
+  }
+
+  .card {
+    background: var(--secondary-bg);
+    border-radius: 18px;
+    padding: 18px;
+  }
+
+  .row {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+  }
+
+  .field {
+    flex: 1;
+    min-width: 0;
+  }
+
+  .label {
+    font-size: 12px;
+    color: var(--hint);
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+    margin-bottom: 6px;
+  }
+
+  select, input {
+    width: 100%;
+    background: var(--bg);
+    color: var(--text);
+    border: none;
+    border-radius: 12px;
+    padding: 12px;
+    font-size: 16px;
+    font-family: inherit;
+    appearance: none;
+    -webkit-appearance: none;
+  }
+
+  select {
+    background-image: linear-gradient(45deg, transparent 50%, var(--hint) 50%), linear-gradient(135deg, var(--hint) 50%, transparent 50%);
+    background-position: calc(100% - 16px) center, calc(100% - 11px) center;
+    background-size: 5px 5px, 5px 5px;
+    background-repeat: no-repeat;
+    padding-right: 30px;
+  }
+
+  input[type="text"] {
+    font-size: 24px;
+    font-weight: 700;
+  }
+
+  .swap-btn {
+    width: 40px;
+    height: 40px;
+    min-width: 40px;
+    border-radius: 50%;
+    background: linear-gradient(135deg, var(--accent-a), var(--accent-b));
+    border: none;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+    margin-top: 18px;
+    transition: transform 0.25s ease;
+  }
+
+  .swap-btn.spin {
+    transform: rotate(180deg);
+  }
+
+  .swap-btn svg {
+    width: 18px;
+    height: 18px;
+    fill: white;
+  }
+
+  .divider {
+    height: 1px;
+    background: var(--bg);
+    margin: 16px 0;
+  }
+
+  .result-card {
+    margin-top: 16px;
+    border-radius: 18px;
+    padding: 22px 18px;
+    background: linear-gradient(135deg, var(--accent-a), var(--accent-b));
+    text-align: center;
+    min-height: 96px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+  }
+
+  .result-value {
+    font-size: 30px;
+    font-weight: 800;
+    color: white;
+    word-break: break-word;
+  }
+
+  .result-sub {
+    font-size: 13px;
+    color: rgba(255,255,255,0.85);
+    margin-top: 6px;
+  }
+
+  .quick-amounts {
+    display: flex;
+    gap: 8px;
+    margin-top: 14px;
+    flex-wrap: wrap;
+  }
+
+  .quick-amounts button {
+    flex: 1;
+    min-width: 60px;
+    background: var(--bg);
+    color: var(--text);
+    border: none;
+    border-radius: 10px;
+    padding: 10px 0;
+    font-size: 14px;
+    font-family: inherit;
+    cursor: pointer;
+  }
+
+  .quick-amounts button:active {
+    opacity: 0.7;
+  }
+
+  .status {
+    text-align: center;
+    color: var(--hint);
+    font-size: 13px;
+    margin-top: 10px;
+    min-height: 16px;
+  }
+
+  .status.error {
+    color: #ff6868;
+  }
+</style>
+</head>
+<body>
+
+  <div class="header">
+    <h1>💱 Конвертер валют</h1>
+    <p>Курсы обновляются в реальном времени</p>
+  </div>
+
+  <div class="card">
+    <div class="label">Сумма</div>
+    <input type="text" id="amount" inputmode="decimal" value="100">
+
+    <div class="divider"></div>
+
+    <div class="row">
+      <div class="field">
+        <div class="label">Из</div>
+        <select id="fromCurrency"></select>
+      </div>
+      <button class="swap-btn" id="swapBtn" aria-label="Поменять местами">
+        <svg viewBox="0 0 24 24"><path d="M7.5 21L3 16.5l4.5-4.5 1.4 1.4L6.3 16H21v2H6.3l2.6 2.6L7.5 21zm9-10.5L15.1 9.1 17.7 6.5H3v-2h14.7L15.1 1.9 16.5 0.5 21 5l-4.5 4.5z"/></svg>
+      </button>
+      <div class="field">
+        <div class="label">В</div>
+        <select id="toCurrency"></select>
+      </div>
+    </div>
+
+    <div class="quick-amounts">
+      <button data-amount="10">10</button>
+      <button data-amount="100">100</button>
+      <button data-amount="1000">1 000</button>
+      <button data-amount="10000">10 000</button>
+    </div>
+  </div>
+
+  <div class="result-card">
+    <div class="result-value" id="resultValue">—</div>
+    <div class="result-sub" id="resultSub">Введите сумму, чтобы увидеть результат</div>
+  </div>
+
+  <div class="status" id="status"></div>
+
+<script>
+  const tg = window.Telegram?.WebApp;
+  if (tg) {
+    tg.ready();
+    tg.expand();
+  }
+
+  // Код валюты -> [флаг, название]
+  const CURRENCIES = {
+    USD: ["🇺🇸", "Доллар США"],
+    EUR: ["🇪🇺", "Евро"],
+    RUB: ["🇷🇺", "Российский рубль"],
+    GBP: ["🇬🇧", "Фунт стерлингов"],
+    UAH: ["🇺🇦", "Гривна"],
+    KZT: ["🇰🇿", "Тенге"],
+    BYN: ["🇧🇾", "Белорусский рубль"],
+    CNY: ["🇨🇳", "Юань"],
+    JPY: ["🇯🇵", "Иена"],
+    CHF: ["🇨🇭", "Швейцарский франк"],
+    CAD: ["🇨🇦", "Канадский доллар"],
+    AUD: ["🇦🇺", "Австралийский доллар"],
+    TRY: ["🇹🇷", "Турецкая лира"],
+    INR: ["🇮🇳", "Индийская рупия"],
+    BRL: ["🇧🇷", "Бразильский реал"],
+    KRW: ["🇰🇷", "Южнокорейская вона"],
+    PLN: ["🇵🇱", "Польский злотый"],
+    CZK: ["🇨🇿", "Чешская крона"],
+    SEK: ["🇸🇪", "Шведская крона"],
+    NOK: ["🇳🇴", "Норвежская крона"],
+    DKK: ["🇩🇰", "Датская крона"],
+    ILS: ["🇮🇱", "Израильский шекель"],
+    AED: ["🇦🇪", "Дирхам ОАЭ"],
+    THB: ["🇹🇭", "Тайский бат"],
+    SGD: ["🇸🇬", "Доллар Сингапура"],
+    GEL: ["🇬🇪", "Грузинский лари"],
+    AZN: ["🇦🇿", "Азербайджанский манат"],
+    KGS: ["🇰🇬", "Киргизский сом"],
+  };
+
+  const fromSelect = document.getElementById("fromCurrency");
+  const toSelect = document.getElementById("toCurrency");
+  const amountInput = document.getElementById("amount");
+  const resultValue = document.getElementById("resultValue");
+  const resultSub = document.getElementById("resultSub");
+  const statusEl = document.getElementById("status");
+  const swapBtn = document.getElementById("swapBtn");
+
+  function fillSelect(select, selected) {
+    for (const [code, [flag, name]] of Object.entries(CURRENCIES)) {
+      const opt = document.createElement("option");
+      opt.value = code;
+      opt.textContent = `${flag} ${code} — ${name}`;
+      if (code === selected) opt.selected = true;
+      select.appendChild(opt);
+    }
+  }
+
+  fillSelect(fromSelect, "USD");
+  fillSelect(toSelect, "RUB");
+
+  let debounceTimer = null;
+  const rateCache = {};
+
+  async function getRate(base) {
+    if (rateCache[base] && Date.now() - rateCache[base].time < 5 * 60 * 1000) {
+      return rateCache[base].rates;
+    }
+    const res = await fetch(`https://open.er-api.com/v6/latest/${base}`);
+    if (!res.ok) throw new Error("network");
+    const data = await res.json();
+    if (data.result !== "success") throw new Error("api");
+    rateCache[base] = { rates: data.rates, time: Date.now() };
+    return data.rates;
+  }
+
+  async function convert() {
+    const amount = parseFloat(amountInput.value.replace(",", "."));
+    const from = fromSelect.value;
+    const to = toSelect.value;
+
+    if (!amount || amount <= 0) {
+      resultValue.textContent = "—";
+      resultSub.textContent = "Введите сумму, чтобы увидеть результат";
+      statusEl.textContent = "";
+      return;
+    }
+
+    statusEl.className = "status";
+    statusEl.textContent = "Считаю...";
+
+    try {
+      const rates = await getRate(from);
+      const rate = rates[to];
+      if (!rate) throw new Error("no rate");
+
+      const result = amount * rate;
+      resultValue.textContent = `${result.toLocaleString("ru-RU", { maximumFractionDigits: 2 })} ${to}`;
+      resultSub.textContent = `1 ${from} = ${rate.toFixed(4)} ${to}`;
+      statusEl.textContent = "";
+
+      if (tg?.HapticFeedback) tg.HapticFeedback.impactOccurred("light");
+    } catch (e) {
+      statusEl.className = "status error";
+      statusEl.textContent = "Не удалось получить курс. Проверьте интернет-соединение.";
+    }
+  }
+
+  function scheduleConvert() {
+    clearTimeout(debounceTimer);
+    debounceTimer = setTimeout(convert, 350);
+  }
+
+  amountInput.addEventListener("input", scheduleConvert);
+  fromSelect.addEventListener("change", convert);
+  toSelect.addEventListener("change", convert);
+
+  swapBtn.addEventListener("click", () => {
+    const tmp = fromSelect.value;
+    fromSelect.value = toSelect.value;
+    toSelect.value = tmp;
+    swapBtn.classList.toggle("spin");
+    if (tg?.HapticFeedback) tg.HapticFeedback.impactOccurred("medium");
+    convert();
+  });
+
+  document.querySelectorAll(".quick-amounts button").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      amountInput.value = btn.dataset.amount;
+      convert();
+    });
+  });
+
+  // Первая конвертация при открытии
+  convert();
+</script>
+</body>
+</html>
+
